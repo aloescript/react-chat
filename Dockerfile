@@ -1,22 +1,12 @@
-FROM node:20-alpine AS development-dependencies-env
+FROM node:20-alpine AS build
 COPY . /app
-WORKDIR /app
-RUN npm ci
-
-FROM node:20-alpine AS production-dependencies-env
-COPY ./package.json package-lock.json /app/
-WORKDIR /app
-RUN npm ci --omit=dev
-
-FROM node:20-alpine AS build-env
-COPY . /app/
-COPY --from=development-dependencies-env /app/node_modules /app/node_modules
-WORKDIR /app
+WORKDIR /app/frontend
+RUN npm install
 RUN npm run build
 
 FROM node:20-alpine
-COPY ./package.json package-lock.json /app/
-COPY --from=production-dependencies-env /app/node_modules /app/node_modules
-COPY --from=build-env /app/build /app/build
-WORKDIR /app
-CMD ["npm", "run", "start"]
+COPY --from=build /app/frontend/dist /app/frontend/dist
+COPY --from=build /app/frontend/package.json /app/frontend/package.json
+WORKDIR /app/frontend
+RUN npm install --omit=dev
+CMD ["npx", "start-server", "-s", "./dist/client"]
